@@ -7,15 +7,24 @@
     },
     {
       "local_name": "HEADWIND*"
+    },
+    {
+      "local_name": "Wahoo KICKR 7BF6"
     }
   ],
-  "codeowners": ["@straficchio"],
+  "codeowners": [
+    "@straficchio"
+  ],
   "config_flow": true,
-  "dependencies": ["bluetooth"],
+  "dependencies": [
+    "bluetooth"
+  ],
   "documentation": "https://github.com/straficchio/ha-wahoo-fitness",
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/straficchio/ha-wahoo-fitness/issues",
-  "requirements": ["bleak-retry-connector>=3.5.0"],
-  "version": "1.1.0"
+  "requirements": [
+    "bleak-retry-connector>=3.5.0"
+  ],
+  "version": "1.1.0+kickr5.1"
 }

@@ -20,7 +20,7 @@ MODEL_NAMES: Final[dict[str, str]] = {
 }
 
 MODEL_NAME_PREFIXES: Final[dict[str, tuple[str, ...]]] = {
-    MODEL_KICKR_BIKE: ("KICKR BIKE",),
+    MODEL_KICKR_BIKE: ("KICKR BIKE", "WAHOO KICKR 7BF6"),
     MODEL_HEADWIND: ("HEADWIND", "KICKR HEADWIND"),
 }
 
