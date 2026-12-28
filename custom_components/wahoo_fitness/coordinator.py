@@ -40,9 +40,11 @@ from .const import (
     MODE_ERG,
     MODE_OFF,
     MODE_SIMULATION,
+    MODEL_KICKR_BIKE,
     MODEL_NAMES,
     PUSH_INTERVAL,
     RECONNECT_DELAY,
+    kickr_read_only,
 )
 from .protocol import (
     CPS_MEASUREMENT_UUID,
@@ -94,6 +96,7 @@ class WahooFitnessCoordinator(DataUpdateCoordinator[WahooData]):
         self.entry = entry
         self.address: str = entry.data[CONF_ADDRESS]
         self.model: str = entry.data[CONF_MODEL]
+        self.read_only = self.model == MODEL_KICKR_BIKE and kickr_read_only(entry)
         self.device_name: str = entry.data[CONF_NAME]
         super().__init__(
             hass,
@@ -354,6 +357,8 @@ class WahooFitnessCoordinator(DataUpdateCoordinator[WahooData]):
         require_control: bool = True,
     ) -> None:
         """Write an FTMS control command and wait for its indication."""
+        if self.read_only:
+            raise HomeAssistantError(f"{self.name} is in read-only mode")
         client = self._client
         if not self.connected or client is None or not client.is_connected:
             raise HomeAssistantError(f"{self.name} is not connected")
@@ -394,6 +399,8 @@ class WahooFitnessCoordinator(DataUpdateCoordinator[WahooData]):
 
     async def async_request_control(self) -> bool:
         """Try to take FTMS control. Returns True on success."""
+        if self.read_only:
+            return False
         if self.control_available:
             return True
         if not self.connected or self._client is None:
@@ -437,7 +444,8 @@ class KickrBikeCoordinator(WahooFitnessCoordinator):
             KICKR_GEAR_STATE_UUID,
             KICKR_SHIFTER_BUTTON_UUID,
         ):
-            await self._async_start_notify(client, uuid)
+            if uuid != FTMS_CONTROL_POINT_UUID or not self.read_only:
+                await self._async_start_notify(client, uuid)
 
     @override
     async def _async_setup(self, client: BleakClient) -> None:
@@ -447,10 +455,17 @@ class KickrBikeCoordinator(WahooFitnessCoordinator):
         self._started = False
         self.data["mode"] = MODE_OFF
         await super()._async_setup(client)
-        await self.async_request_control()
+        if self.read_only:
+            _LOGGER.debug("Subscribed to %s in read-only mode", self.name)
+        else:
+            await self.async_request_control()
 
     @override
     async def _async_run_session(self, client: BleakClient) -> None:
+        if self.read_only:
+            await super()._async_run_session(client)
+            return
+
         while client.is_connected and not self._stop.is_set():
             await asyncio.sleep(1)
             if (

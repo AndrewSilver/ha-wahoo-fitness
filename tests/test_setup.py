@@ -7,12 +7,17 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+import pytest
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.wahoo_fitness import coordinator as coordinator_module
 from custom_components.wahoo_fitness.const import (
     CONF_MODEL,
     CONF_NAME,
+    CONF_READ_ONLY,
     DOMAIN,
     MODEL_HEADWIND,
     MODEL_KICKR_BIKE,
@@ -220,6 +225,69 @@ async def test_kickr_bike_entities_and_controls(hass) -> None:
     distance = hass.states.get("sensor.kickr_bike_abcd_session_distance")
     assert distance is not None
     assert float(distance.state) >= 0
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_kickr_v5_read_only_and_options(hass, monkeypatch) -> None:
+    """Read-only KICKR reports data and skips the control point on every connection."""
+    entry = _entry(
+        MODEL_KICKR_BIKE,
+        "Wahoo KICKR 7BF6",
+        "CF:32:C3:9E:B1:24",
+        "kickr_bike:WAHOO KICKR 7BF6",
+    )
+    monkeypatch.setattr(coordinator_module, "establish_connection", _fake_establish)
+    monkeypatch.setattr(coordinator_module, "BleakClient", FakeBleakClient)
+    monkeypatch.setattr(
+        coordinator_module,
+        "async_ble_device_from_address",
+        lambda *args: SimpleNamespace(address=entry.data[CONF_ADDRESS]),
+    )
+    monkeypatch.setattr(coordinator_module, "async_register_callback", lambda *args: lambda: None)
+    monkeypatch.setattr(coordinator_module, "RECONNECT_DELAY", 0.01)
+
+    client = await _setup(hass, entry)
+    coordinator = entry.runtime_data
+    assert coordinator.read_only
+    assert FTMS_INDOOR_BIKE_DATA_UUID in client._notify
+    assert FTMS_CONTROL_POINT_UUID not in client._notify
+    assert client.writes == []
+    assert await coordinator.async_request_control() is False
+    with pytest.raises(HomeAssistantError, match="read-only mode"):
+        await coordinator.async_set_target_power(150)
+
+    client.notify(FTMS_INDOOR_BIKE_DATA_UUID, bytes.fromhex("44 00 c4 09 b4 00 c8 00"))
+    await asyncio.sleep(1.1)
+    await hass.async_block_till_done()
+    for metric, value in (("power", "200"), ("cadence", "90.0"), ("speed", "25.0")):
+        assert hass.states.get(f"sensor.wahoo_kickr_7bf6_{metric}").state == value
+    assert hass.states.get("number.wahoo_kickr_7bf6_target_power").state == "unavailable"
+
+    await client.disconnect()
+    async with asyncio.timeout(4):
+        while len(FakeBleakClient.instances) < 2:
+            await asyncio.sleep(0.05)
+    reconnected = FakeBleakClient.instances[1]
+    assert FTMS_INDOOR_BIKE_DATA_UUID in reconnected._notify
+    assert FTMS_CONTROL_POINT_UUID not in reconnected._notify
+    assert reconnected.writes == []
+    assert client.writes == []
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["type"] is FlowResultType.FORM
+    assert flow["data_schema"]({})[CONF_READ_ONLY] is True
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], user_input={CONF_READ_ONLY: False}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    async with asyncio.timeout(4):
+        while len(FakeBleakClient.instances) < 3 or not FakeBleakClient.instances[-1].writes:
+            await asyncio.sleep(0.05)
+    assert not entry.runtime_data.read_only
+    assert (FTMS_CONTROL_POINT_UUID, b"\x00", True) in FakeBleakClient.instances[-1].writes
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

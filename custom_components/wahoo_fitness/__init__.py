@@ -8,7 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_MODEL, MODEL_HEADWIND, MODEL_KICKR_BIKE
+from .const import CONF_MODEL, MODEL_HEADWIND, MODEL_KICKR_BIKE, kickr_read_only
 from .coordinator import (
     HeadwindCoordinator,
     KickrBikeCoordinator,
@@ -28,6 +28,14 @@ PLATFORMS: list[Platform] = [
 type WahooFitnessConfigEntry = ConfigEntry[WahooFitnessCoordinator]
 
 
+async def _async_reload_on_read_only_change(
+    hass: HomeAssistant, entry: WahooFitnessConfigEntry
+) -> None:
+    """Reconnect only when the FTMS policy changes."""
+    if entry.runtime_data.read_only != kickr_read_only(entry):
+        await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: WahooFitnessConfigEntry) -> bool:
     """Set up a Wahoo Fitness device from a config entry."""
     model = entry.data[CONF_MODEL]
@@ -42,6 +50,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WahooFitnessConfigEntry)
     entry.runtime_data = coordinator
     await coordinator.async_start()
     entry.async_on_unload(coordinator.async_stop)
+    if model == MODEL_KICKR_BIKE:
+        entry.async_on_unload(entry.add_update_listener(_async_reload_on_read_only_change))
 
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

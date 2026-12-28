@@ -20,6 +20,7 @@ async def async_get_config_entry_diagnostics(
         "name": coordinator.device_name,
         "address": coordinator.address,
         "connected": coordinator.connected,
+        "read_only": coordinator.read_only,
         "control_available": coordinator.control_available,
         "rssi": coordinator.rssi,
         "manufacturer": coordinator.manufacturer,

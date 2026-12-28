@@ -89,7 +89,7 @@ class KickrControlModeSelect(WahooFitnessEntity, SelectEntity):
     @property
     @override
     def available(self) -> bool:
-        return self.coordinator.connected
+        return self.coordinator.connected and not self.coordinator.read_only
 
 
 class HeadwindModeSelect(WahooFitnessEntity, SelectEntity):

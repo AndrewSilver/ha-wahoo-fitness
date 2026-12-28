@@ -74,6 +74,10 @@ add them when they are awake and in range.
 - Wake the KICKR BIKE (pedal briefly) and the HEADWIND (press its power button)
   before adding them.
 - Each device gets its own config entry and device page.
+- In the KICKR integration entry, open **Configure → Read-only mode** to keep
+  sensor updates while disabling FTMS control requests and commands. The
+  supported KICKR v5 (Wahoo KICKR 7BF6) starts in this mode by default.
+  Other KICKR entries retain control unless the option is enabled manually.
 - The integration keeps a BLE connection open. If the Wahoo app, Zwift, or
   another trainer app takes control of the KICKR BIKE, ERG/grade commands will
   fail with a "control unavailable" error while sensor data continues to work.

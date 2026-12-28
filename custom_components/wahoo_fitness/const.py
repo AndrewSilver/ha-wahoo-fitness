@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
 
 DOMAIN: Final = "wahoo_fitness"
 MANUFACTURER: Final = "Wahoo Fitness"
@@ -10,9 +13,11 @@ MANUFACTURER: Final = "Wahoo Fitness"
 CONF_MODEL: Final = "model"
 CONF_NAME: Final = "name"
 CONF_ADDRESS: Final = "address"
+CONF_READ_ONLY: Final = "read_only"
 
 MODEL_KICKR_BIKE: Final = "kickr_bike"
 MODEL_HEADWIND: Final = "headwind"
+KICKR_V5_NAME: Final = "WAHOO KICKR 7BF6"
 
 MODEL_NAMES: Final[dict[str, str]] = {
     MODEL_KICKR_BIKE: "KICKR BIKE",
@@ -20,9 +25,16 @@ MODEL_NAMES: Final[dict[str, str]] = {
 }
 
 MODEL_NAME_PREFIXES: Final[dict[str, tuple[str, ...]]] = {
-    MODEL_KICKR_BIKE: ("KICKR BIKE", "WAHOO KICKR 7BF6"),
+    MODEL_KICKR_BIKE: ("KICKR BIKE", KICKR_V5_NAME),
     MODEL_HEADWIND: ("HEADWIND", "KICKR HEADWIND"),
 }
+
+def kickr_read_only(entry: ConfigEntry) -> bool:
+    """Return the configured FTMS mode, defaulting the supported KICKR v5 to read-only."""
+    return entry.options.get(
+        CONF_READ_ONLY, entry.data[CONF_NAME].strip().upper() == KICKR_V5_NAME
+    )
+
 
 # Reconnect/watchdog tuning
 CONNECT_TIMEOUT: Final = 25.0

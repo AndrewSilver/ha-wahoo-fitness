@@ -97,7 +97,7 @@ class KickrNumberBase(WahooFitnessEntity, NumberEntity):
     @property
     @override
     def available(self) -> bool:
-        return self.coordinator.connected
+        return self.coordinator.connected and not self.coordinator.read_only
 
 
 class KickrTargetPowerNumber(KickrNumberBase):

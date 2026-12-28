@@ -21,6 +21,19 @@
       "unsupported_device": "This Bluetooth device is not a supported Wahoo Fitness device."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "KICKR settings",
+        "data": {
+          "read_only": "Read-only mode"
+        },
+        "data_description": {
+          "read_only": "Receive sensor data without requesting FTMS control or sending workout commands."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "power": {

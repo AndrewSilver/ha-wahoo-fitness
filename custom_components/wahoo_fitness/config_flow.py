@@ -10,9 +10,11 @@ from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_discovered_service_info,
 )
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -22,11 +24,13 @@ from homeassistant.helpers.selector import (
 from .const import (
     CONF_MODEL,
     CONF_NAME,
+    CONF_READ_ONLY,
     DOMAIN,
     MODEL_HEADWIND,
     MODEL_KICKR_BIKE,
     MODEL_NAME_PREFIXES,
     MODEL_NAMES,
+    kickr_read_only,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,6 +63,17 @@ class WahooFitnessConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._discovered: dict[str, dict[str, Any]] = {}
+
+    @classmethod
+    @override
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        return config_entry.data[CONF_MODEL] == MODEL_KICKR_BIKE
+
+    @staticmethod
+    @override
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return KickrOptionsFlow()
 
     @override
     async def async_step_bluetooth(
@@ -179,3 +194,27 @@ class WahooFitnessConfigFlow(ConfigFlow, domain=DOMAIN):
             if entry.unique_id == unique_id:
                 return entry
         return None
+
+
+class KickrOptionsFlow(OptionsFlow):
+    """Configure the FTMS control policy for a KICKR."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show or save the read-only setting."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title="", data={**self.config_entry.options, **user_input}
+            )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_READ_ONLY, default=kickr_read_only(self.config_entry)
+                    ): BooleanSelector()
+                }
+            ),
+        )
